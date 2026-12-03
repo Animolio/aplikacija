@@ -19,6 +19,10 @@ body { min-height: 100vh; }
 .bocno button[aria-current="page"] { background: var(--kartica); border: 1px solid var(--rub); font-weight: 700; }
 .bocno .broj { font-size: 12px; font-weight: 700; background: var(--tekst); color: var(--pozadina); border-radius: 999px; padding: 1px 8px; }
 .bocno .dolje { margin-top: auto; }
+.bocno #pushKartica { padding: 12px; gap: 8px; margin-bottom: 8px; }
+.bocno #pushKartica .gumb { background: var(--tekst); color: var(--pozadina); justify-content: center; height: 40px; font-size: 14px; font-weight: 700; }
+.bocno #pushKartica .gumb.drugi { background: var(--kartica); color: var(--tekst); border: 1px solid var(--rub); }
+.bocno #pushKartica .sitno { font-size: 12.5px; }
 .glavno { padding: 28px 32px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .glavno h1 { font-size: 28px; }
 table { width: 100%; border-collapse: collapse; background: var(--kartica); border: 1px solid var(--rub); border-radius: 14px; overflow: hidden; font-size: 14px; }
@@ -55,6 +59,7 @@ td.br input { width: 110px; text-align: right; }
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="ugovor-partner.js?v=20261105d"></script>
 <script src="letak-partner.js?v=20261105d"></script>
-<script src="mozon-racunalo.js?v=20261113a"></script>
+<script src="push.js?v=20261203a"></script>
+<script src="mozon-racunalo.js?v=20261203a"></script>
 </body>
 </html>

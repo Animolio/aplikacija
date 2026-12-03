@@ -36,6 +36,7 @@
   }
   function vezPostavke(natrag) {
     const b = app.querySelector('[data-postavke]'); if (b && window.AnimolioTema) b.addEventListener('click', () => window.AnimolioTema.postavke(A, natrag));
+    if (window.AnimolioPush) window.AnimolioPush.traka(app, sb, './');
   }
   function zauzeto(gumb, da) { if (!gumb) return; gumb.disabled = da; app.classList.toggle('ucitavanje', da); }
   function greska(tekst) { const p = app.querySelector('.poruka'); if (p) p.textContent = tekst; }

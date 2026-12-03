@@ -16,10 +16,12 @@
   async function popis() {
     const A = MZ.A;
     A.prikazi(`${vrh(A, false)}<h1>Prijave agenata</h1><div id="lista" class="sitno">Učitavam…</div>
+      ${window.AnimolioPush ? window.AnimolioPush.kartica() : ''}
       <p class="poruka" role="alert"></p>
       <div class="dno"><button class="gumb drugi" id="osvjezi">Osvježi</button><button class="veza" id="odjava">Odjava</button></div>`);
     A.app.querySelector('#osvjezi').addEventListener('click', popis);
     A.app.querySelector('#odjava').addEventListener('click', async () => { await A.sb.auth.signOut(); location.reload(); });
+    if (window.AnimolioPush) window.AnimolioPush.vezi(A.app, A.sb, './');
     const { data, error } = await A.sb.rpc('mozon_prijave');
     const l = A.app.querySelector('#lista');
     if (error) { l.textContent = ''; return A.greska('Prijave se nisu učitale. Pokušajte ponovno.'); }
