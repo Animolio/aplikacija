@@ -29,7 +29,7 @@
     A.prikazi(`${vrhP(A, false)}<h1>Prijava partnera</h1>
       ${agent ? `<p class="sitno">Preporučio vas je ${A.esc(agent.ime)}, Animolio Agent.</p>` : '<p class="sitno">Kod agenta nije pronađen. Prijavu možete poslati i bez njega.</p>'}
       <form id="f" style="display:flex;flex-direction:column;gap:14px;flex:1">
-        <label class="polje">Naziv obrta ili tvrtke<input type="text" id="naziv" maxlength="80" autocomplete="organization"></label>
+        <label class="polje">Naziv obrta, tvrtke ili ime i prezime<input type="text" id="naziv" maxlength="80" autocomplete="organization"></label>
         <label class="polje">OIB<input type="text" id="oib" inputmode="numeric" maxlength="11"></label>
         <label class="polje">Adresa lokacije<input type="text" id="adr" maxlength="160" autocomplete="street-address"></label>
         <label class="polje">E-pošta<input type="email" value="${A.esc(A.S.korisnik.email)}" disabled></label>
@@ -42,7 +42,7 @@
       const naziv = A.app.querySelector('#naziv').value.trim().replace(/\s+/g, ' ');
       const oib = A.app.querySelector('#oib').value.replace(/\D/g, '');
       const adr = A.app.querySelector('#adr').value.trim().replace(/\s+/g, ' ');
-      if (naziv.length < 2) return A.greska('Upišite naziv obrta ili tvrtke.');
+      if (naziv.length < 2) return A.greska('Upišite naziv obrta, tvrtke ili ime i prezime.');
       if (!oibIspravan(oib)) return A.greska('OIB nije ispravan. Provjerite znamenke.');
       if (adr.length < 5) return A.greska('Upišite adresu lokacije.');
       if (!A.app.querySelector('#priv').checked) return A.greska('Potvrdite da ste pročitali Zaštitu privatnosti.');
