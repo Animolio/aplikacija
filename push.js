@@ -98,5 +98,40 @@
     vezi(el, sb, pocetna, (s) => { if (s === 'ukljuceno') setTimeout(() => el.remove(), 1500); });
   }
 
-  window.AnimolioPush = { podrzano, stanje, ukljuci, iskljuci, kartica, vezi, traka };
+  // Instalacija aplikacije na početni zaslon (4.12.2026.)
+  let ponuda = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ponuda = e; document.querySelectorAll('[data-inst-gumb]').forEach((g) => { g.style.display = ''; }); document.querySelectorAll('[data-inst-tekst]').forEach((t) => { t.textContent = ''; }); });
+  window.addEventListener('appinstalled', () => { ponuda = null; document.querySelectorAll('#instKartica, #instTraka').forEach((el) => el.remove()); });
+  const instTekst = () => ios()
+    ? 'U Safariju dodirnite Dijeli, pa Dodaj na početni zaslon.'
+    : 'U izborniku preglednika (tri točkice gore desno) odaberite Instaliraj aplikaciju ili Dodaj na početni zaslon.';
+  function instKartica(id) {
+    if (naPocetnom()) return '';
+    return `<section class="kartica" id="${id || 'instKartica'}"><span class="oznaka">APLIKACIJA NA MOBITELU</span>` +
+      `<button class="gumb mali" type="button" data-inst-gumb${ponuda ? '' : ' style="display:none"'}>Instaliraj aplikaciju</button>` +
+      `<span class="sitno" data-inst-tekst>${ponuda ? '' : instTekst()}</span></section>`;
+  }
+  function veziInst(root) {
+    root.querySelectorAll('[data-inst-gumb]').forEach((g) => g.addEventListener('click', async () => {
+      if (!ponuda) return;
+      ponuda.prompt();
+      try { await ponuda.userChoice; } catch (e) { /* bez odgovora */ }
+      ponuda = null;
+    }));
+  }
+  const instOdbijeno = () => { try { return localStorage.getItem('animolio_inst_ne') === '1'; } catch (e) { return false; } };
+  function instTraka(root) {
+    if (!root || naPocetnom() || instOdbijeno() || root.querySelector('#instTraka')) return;
+    const el = document.createElement('div');
+    el.innerHTML = instKartica('instTraka');
+    const k = el.firstElementChild; if (!k) return;
+    const ne = document.createElement('button'); ne.className = 'veza'; ne.type = 'button'; ne.textContent = 'Ne sada';
+    ne.addEventListener('click', () => { try { localStorage.setItem('animolio_inst_ne', '1'); } catch (e) {} k.remove(); });
+    k.appendChild(ne);
+    const vrh = root.querySelector('.vrh');
+    if (vrh && vrh.nextSibling) vrh.parentNode.insertBefore(k, vrh.nextSibling); else root.prepend(k);
+    veziInst(k);
+  }
+
+  window.AnimolioPush = { podrzano, stanje, ukljuci, iskljuci, kartica, vezi, traka, instKartica, veziInst, instTraka };
 })();

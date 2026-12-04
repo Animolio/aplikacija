@@ -114,10 +114,12 @@
         <p class="sitno">Ilustracije s etiketa: akademski slikar Eugen Varzić.</p></section>` : ''}
       <section class="kartica"><span class="oznaka">NAČIN PRIKAZA</span>
         <div class="segment" role="group" aria-label="Način prikaza">${[['sustav', 'Kao mobitel'], ['svijetlo', 'Svijetlo'], ['tamno', 'Tamno']].map(([k, n]) => `<button type="button" data-nacin="${k}" aria-pressed="${T.nacin === k}">${n}</button>`).join('')}</div></section>
+      ${window.AnimolioPush ? window.AnimolioPush.instKartica() : ''}
       ${!klub && window.AnimolioPush ? window.AnimolioPush.kartica() : ''}
       <p class="poruka" role="alert"></p>
       ${A.odjava ? `<section class="kartica"><span class="oznaka">RAČUN</span><span class="sitno">Prijavljeni ste kao ${A.esc(A.S.email || '')}</span><button class="gumb drugi mali" type="button" id="odjava">Odjava</button></section>` : ''}`, natrag);
     const app = A.app, por = app.querySelector('p.poruka:not(#pushPoruka)');
+    if (window.AnimolioPush) window.AnimolioPush.veziInst(app);
     if (!klub && window.AnimolioPush) window.AnimolioPush.vezi(app, A.sb, './');
     const od = app.querySelector('#odjava'); if (od) od.addEventListener('click', A.odjava);
     const ponovno = () => postavke(A, natrag);
