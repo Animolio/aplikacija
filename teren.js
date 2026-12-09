@@ -198,7 +198,7 @@ ${isplataHtml(d)}`;
   }
 
   // Knjižice za potencijalne partnere (ispis ili dijeljenje poveznice)
-  const MATERIJALI = [['veterinari', 'Veterinari'], ['saloni', 'Saloni za njegu'], ['trgovine', 'Trgovine za ljubimce'], ['partneri', 'Ostali partneri']];
+  const MATERIJALI = [['veterinari', 'Veterinari'], ['saloni', 'Saloni za njegu'], ['trgovine', 'Trgovine za ljubimce'], ['partneri', 'Ostali partneri (tvrtke i obrti)'], ['osobe', 'Osobni partneri (bez obrta)']];
 
   function sadrzaj(A, a, d) {
     const plan = planRed(d.partneri);
