@@ -152,7 +152,7 @@ ${isplataHtml(d)}`;
       ${napredak}
       ${r.prag_odrzavanje ? `<span class="sitno">Za održavanje razine treba ${Number(r.prag_odrzavanje).toLocaleString('hr-HR')} bodova u ${st.razdoblje_mjeseci} mjeseca.</span>` : ''}
       <span class="sitno">Bodovi zadnja ${st.razdoblje_mjeseci} mjeseca. Iduća provjera razine ${dat(st.iduca_provjera)}</span>
-      <span class="sitno">Bodovi: ${bn(s.bod_bocica)} po bočici preko koda · ${bn(s.bod_veleprodaja)} po bočici iz veleprodaje · ${bn(s.bod_novi_partner)} za novog partnera nakon njegove druge narudžbe · ${bn(s.bod_aktivni_partner)} mjesečno za svakog partnera koji je naručio.</span></div>`;
+      <span class="sitno">Bodovi: ${bn(s.bod_bocica)} po bočici preko koda · ${bn(s.bod_veleprodaja)} po bočici iz veleprodaje · ${bn(s.bod_novi_partner)} jednokratno za novog partnera kad njegovom prodajom ukupno prijeđe 15 bočica${Number(s.bod_aktivni_partner) ? ` · ${bn(s.bod_aktivni_partner)} mjesečno za svakog partnera koji je naručio` : ''}.</span></div>`;
   }
 
   // Učitavanje datoteke (račun ili rješenje o obrtu) u agentovu mapu
