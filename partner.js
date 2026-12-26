@@ -35,6 +35,7 @@
         <label class="polje">Osoba ovlaštena za zastupanje (za fizičku osobu: vaše ime i prezime)<input type="text" id="zast" maxlength="80" autocomplete="name"></label>
         <label class="polje">IBAN za isplatu<input type="text" id="iban" maxlength="34" autocapitalize="characters" placeholder="HR…"></label>
         <label class="polje">Oblik suradnje<select id="vrsta"><option value="">Odaberite…</option><option value="tvrtka">Tvrtka ili obrt</option><option value="fizicka">Fizička osoba bez obrta</option><option value="udruga">Udruga</option></select></label>
+        <label class="kvacica" style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst)"><input type="checkbox" id="vele" style="width:22px;height:22px;flex:none;margin:0"> <span>Želim kupovati proizvode i na veliko, za prodaju u svojoj trgovini (najmanje 30 komada po narudžbi).</span></label>
         <label class="polje">E-pošta<input type="email" value="${A.esc(A.S.korisnik.email)}" disabled></label>
         <label style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst)"><input type="checkbox" id="priv" style="width:22px;height:22px;flex:none;margin:0"> <span>Pročitao/la sam <a href="https://www.animolio.eu/zastita-privatnosti" target="_blank" rel="noopener">Zaštitu privatnosti</a>.</span></label>
         <p class="poruka" role="alert"></p>
@@ -55,7 +56,7 @@
       const vrsta = A.app.querySelector('#vrsta').value;
       if (!vrsta) return A.greska('Odaberite oblik suradnje.');
       if (!A.app.querySelector('#priv').checked) return A.greska('Potvrdite da ste pročitali Zaštitu privatnosti.');
-      const red = { naziv, oib, adresa: adr, vrsta, potpisnik: zast, iban }; if (agent) red.agent_id = agent.id;
+      const red = { naziv, oib, adresa: adr, vrsta, potpisnik: zast, iban, veleprodaja: A.app.querySelector('#vele').checked }; if (agent) red.agent_id = agent.id;
       A.zauzeto(b, true);
       const { data: po } = await A.sb.from('agent_postavke').select('partner_ugovor_u_aplikaciji').maybeSingle();
       A.zauzeto(b, false);
