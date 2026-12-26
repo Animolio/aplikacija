@@ -30,7 +30,7 @@
   }
 
   // Ispis za vlastoručni potpis (26.12.2026.): MOZON je potpisao odobrenjem u aplikaciji; Suradnik potpisuje rukom i snima ugovor u aplikaciji.
-  function ispis(p) {
+  function ispis(p, potpis) {
     const s = p || {}; const d = s.odobreno ? new Date(s.odobreno) : new Date();
     const dat = `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}.`;
     const tijelo = clanci(s).map(([n, t]) => `<h3>${esc(n)}</h3>${t.split('\n').map((r) => `<p>${esc(r)}</p>`).join('')}`).join('');
@@ -40,15 +40,18 @@ h1{font-size:15pt;text-align:center;margin:0 0 2mm}.v{text-align:center;color:#6
 .pot{display:flex;gap:12mm;margin-top:12mm;page-break-inside:avoid}.pot div{flex:1}.cr{border-bottom:1px solid #3A2A21;height:16mm;margin:3mm 0 1mm}
 .s{font-size:8.5pt;color:#6B5445;margin-top:8mm}</style></head><body>
 <h1>UGOVOR O POSLOVNOJ SURADNJI</h1><p class="v">Verzija ${VERZIJA} — za tvrtke i obrte (novčana provizija)</p>${tijelo}
-<div class="pot"><div><b>Za Naručitelja</b><p>MOZON d.o.o., Zdravko Medved, direktor</p><p>Potpisano odobrenjem u aplikaciji Animolio, ${dat}</p></div>
+<div class="pot"><div><b>Za Naručitelja</b><p>MOZON d.o.o., Zdravko Medved, direktor</p>${potpis && /^data:image\/png;base64,/.test(potpis) ? `<img src="${potpis}" alt="Potpis" style="height:20mm;display:block;margin:1mm 0">` : ''}<p>Potpisano u aplikaciji Animolio, ${dat}</p></div>
 <div><b>Za Suradnika</b><p>${esc(s.naziv || '')}</p><div class="cr"></div><p>Ime i prezime, potpis</p><p>Mjesto i datum: ______________________</p></div></div>
 <p class="s">Potpisani ugovor fotografirajte ili skenirajte u aplikaciji Animolio (sve stranice). Verzija ${VERZIJA}.</p></body></html>`;
   }
-  function otvoriIspis(p) {
-    const w = window.open('', '_blank'); const h = ispis(p);
+  // potpisP: obećanje s potpisom MOZON-a (data URI); prozor se otvara odmah zbog blokatora skočnih prozora.
+  async function otvoriIspis(p, potpisP) {
+    const w = window.open('', '_blank');
+    let potpis = null; try { potpis = await potpisP; } catch (e) {}
+    const h = ispis(p, potpis);
     if (!w) { location.href = URL.createObjectURL(new Blob([h], { type: 'text/html' })); return; }
     w.document.open(); w.document.write(h); w.document.close();
-    w.onload = () => setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
+    setTimeout(() => { try { w.print(); } catch (e) {} }, 700);
   }
   window.AnimolioUgovorPartner = { VERZIJA, clanci, html, sazetak, ispis, otvoriIspis };
 })();

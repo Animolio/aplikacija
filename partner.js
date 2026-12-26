@@ -204,7 +204,7 @@
     A.app.querySelector('#odjava').addEventListener('click', odjava);
     A.app.querySelector('#letak').addEventListener('click', () => { if (window.AnimolioLetak) window.AnimolioLetak.otvori({ kod: p.kod, naziv: p.naziv, link }); });
     const mu = A.app.querySelector('#mojUgovor'); if (mu) mu.addEventListener('click', zaslonMojUgovor);
-    const ui = A.app.querySelector('#ugIspis'); if (ui) ui.addEventListener('click', () => window.AnimolioUgovorPartner.otvoriIspis(p));
+    const ui = A.app.querySelector('#ugIspis'); if (ui) ui.addEventListener('click', () => window.AnimolioUgovorPartner.otvoriIspis(p, A.sb.rpc('mozon_potpis').then((r) => r.data)));
     const us = A.app.querySelector('#ugSnimi'); if (us) us.addEventListener('click', zaslonSnimiUgovor);
     uzorci(A, A.app.querySelector('#uzorci'), pocetna);
     A.vezPostavke(pocetna);
