@@ -136,14 +136,16 @@
   }
 
   async function partneri(g) {
-    const [d, { data: po }] = await Promise.all([rpc('mozon_partneri'), sb.from('agent_postavke').select('partner_ugovor_u_aplikaciji').eq('id', 1).maybeSingle()]);
+    const [d, { data: po }, sk] = await Promise.all([rpc('mozon_partneri'), sb.from('agent_postavke').select('partner_ugovor_u_aplikaciji').eq('id', 1).maybeSingle(), rpc('mozon_ugovori_skenovi').catch(() => [])]);
+    const SK = {}; (sk || []).forEach((x) => { SK[x.partner] = x; });
+    const VR = { tvrtka: 'tvrtka/obrt', fizicka: 'fizička osoba', udruga: 'udruga' };
     const ST = { prijava: 'Čeka odobrenje', odobren: 'Aktivan', raskinut: 'Raskinut' };
     g.innerHTML = naslov('Partneri', 'Odbijanjem se podaci prijave brišu. Raskidom kod prelazi pod Animolio: kupci zadržavaju popust, a agent više ne vidi kod.') + `
       <label class="kvacica" style="margin:0 0 14px"><input type="checkbox" id="ugApp" ${po && po.partner_ugovor_u_aplikaciji ? 'checked' : ''}> Partner potpisuje ugovor u aplikaciji, pri prijavi</label>
       <p class="poruka" id="porUg" role="alert"></p>` + (d.length ? `<table><thead><tr><th>Naziv</th><th>OIB</th><th>Adresa</th><th>E-pošta</th><th>Agent</th><th>Kod</th><th>Ugovor</th><th>Isplata</th><th>Pravila</th><th>Stanje</th><th></th></tr></thead><tbody>
       ${d.map((p) => `<tr data-id="${p.id}"><td><b>${esc(p.naziv)}</b><br><span class="sitno">${datum(p.stvoreno)}</span></td><td>${esc(p.oib)}</td><td>${esc(p.adresa)}</td><td>${esc(p.email)}</td>
         <td>${p.agent ? esc(p.agent) + ' · ' + esc(p.agent_kod) : '<span class="sitno">bez agenta</span>'}</td><td><b>${esc(p.kod || '')}</b></td>
-        <td>${p.potpisano ? `${datum(p.potpisano)}<br><button class="mali" data-a="ugovor">Pogledaj</button>` : p.ugovor_potpisan ? `Papir · ${dan(p.ugovor_potpisan)}<br><button class="mali" data-a="papirx">Poništi</button>` : p.stanje === 'odobren' ? '<span class="sitno">Bez ugovora</span><br><button class="mali" data-a="papir">Ugovor potpisan</button>' : ''}</td>
+        <td>${p.potpisano ? `${datum(p.potpisano)}<br><button class="mali" data-a="ugovor">Pogledaj</button>` : p.ugovor_potpisan ? `Papir · ${dan(p.ugovor_potpisan)}${SK[p.id] && SK[p.id].ugovor_sken ? '<br><button class="mali" data-a="sken">Pogledaj snimku</button>' : ''}<br><button class="mali" data-a="papirx">Poništi</button>` : SK[p.id] && SK[p.id].poslano ? `<b>Snimka stigla</b> · ${datum(SK[p.id].poslano)}<br><button class="mali glavni" data-a="sken">Pregledaj</button>` : p.stanje === 'odobren' ? '<span class="sitno">Bez ugovora</span><br><button class="mali" data-a="papir">Ugovor potpisan</button>' : ''}${SK[p.id] && SK[p.id].vrsta ? `<br><span class="sitno">${VR[SK[p.id].vrsta] || ''}</span>` : ''}</td>
         <td>${p.isplata === 'drugi' ? `Drugi dohodak${p.porez_posto !== null && p.porez_posto !== undefined ? ` · porez ${String(p.porez_posto).replace('.', ',')} %` : ''}${p.iban ? '' : '<br><span class="sitno">bez IBAN-a</span>'}` : 'Račun'}<br><button class="mali" data-a="isplata">Promijeni</button></td>
         <td>${p.pravila_procitana ? 'Potvrđeno ' + datum(p.pravila_procitana) : ''}</td>
         <td><span class="oznakaS ${p.stanje === 'prijava' ? 'ceka' : ''}">${ST[p.stanje] || ''}</span></td>
@@ -167,6 +169,22 @@
           <p><span style="font-weight:700">Za Naručitelja:</span> ${u.mozon_potpisano ? `${esc(u.mozon_potpisao || '')} · ${dan(u.mozon_potpisano)} ${new Date(u.mozon_potpisano).toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })}` : 'potpisuje se klikom „Potpiši i odobri”'}</p>
           ${u.potpis ? `<img src="${esc(u.potpis)}" alt="Potpis" style="height:110px;max-width:360px;object-fit:contain;background:#fff;border:1px solid #E8DFD3;border-radius:10px">` : ''}
           <p class="sitno">${isti ? 'Tekst odgovara potpisanom ugovoru.' : 'Tekst se ne podudara s potpisanom verzijom: provjerite verziju ugovora.'}</p></section>`;
+        el.scrollIntoView({ behavior: 'smooth' }); return;
+      }
+      if (b.dataset.a === 'sken') {
+        const x = SK[id]; const p = d.find((y) => y.id === id); const el = g.querySelector('#ugovorPregled'); if (!x || !p) return;
+        const urls = await Promise.all((x.ugovor_sken || []).map(async (put) => { const { data } = await sb.storage.from('agenti').createSignedUrl(put, 3600); return { put, url: data && data.signedUrl }; }));
+        el.innerHTML = `<section class="plocica" style="gap:10px;max-width:900px;margin-top:16px"><span class="oznaka">POTPISANI UGOVOR · ${esc(p.naziv)}</span>
+          <p class="sitno">Provjerite: sve stranice, ugovor ${esc((window.AnimolioUgovorPartner || {}).VERZIJA || '')}, naziv i OIB suradnika, vlastoručni potpis.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">${urls.map((u, i) => u.url ? (/\.pdf$/i.test(u.put) ? `<a class="mali" href="${esc(u.url)}" target="_blank" rel="noopener">PDF ${i + 1}</a>` : `<a href="${esc(u.url)}" target="_blank" rel="noopener"><img src="${esc(u.url)}" alt="Stranica ${i + 1}" style="height:260px;border:1px solid #E8DFD3;border-radius:8px;background:#fff"></a>`) : '').join('')}</div>
+          ${p.ugovor_potpisan ? '' : '<div style="display:flex;gap:10px"><button class="mali glavni" data-a="skenok">Prihvati ugovor</button> <button class="mali" data-a="skenvrati">Vrati partneru</button></div>'}
+          <p class="poruka" id="porSk" role="alert"></p></section>`;
+        el.querySelectorAll('[data-a]').forEach((bb) => bb.addEventListener('click', async () => {
+          if (bb.textContent.indexOf('Potvrdi') !== 0) { bb.textContent = 'Potvrdi: ' + bb.textContent.toLowerCase(); return; }
+          bb.disabled = true; const dd = new Date(); const danas = `${dd.getFullYear()}-${String(dd.getMonth() + 1).padStart(2, '0')}-${String(dd.getDate()).padStart(2, '0')}`;
+          try { if (bb.dataset.a === 'skenok') await rpc('mozon_ugovor_potpisan', { partner: id, datum: danas }); else await rpc('mozon_ugovor_sken_vrati', { partner: id }); prikazi(); }
+          catch (er) { bb.disabled = false; el.querySelector('#porSk').textContent = 'Nije spremljeno.'; }
+        }));
         el.scrollIntoView({ behavior: 'smooth' }); return;
       }
       if (b.dataset.a === 'isplata') {

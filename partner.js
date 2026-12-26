@@ -32,6 +32,7 @@
         <label class="polje">Naziv obrta, tvrtke ili ime i prezime<input type="text" id="naziv" maxlength="80" autocomplete="organization"></label>
         <label class="polje">OIB<input type="text" id="oib" inputmode="numeric" maxlength="11"></label>
         <label class="polje">Adresa lokacije<input type="text" id="adr" maxlength="160" autocomplete="street-address"></label>
+        <label class="polje">Oblik suradnje<select id="vrsta"><option value="">Odaberite…</option><option value="tvrtka">Tvrtka ili obrt</option><option value="fizicka">Fizička osoba bez obrta</option><option value="udruga">Udruga</option></select></label>
         <label class="polje">E-pošta<input type="email" value="${A.esc(A.S.korisnik.email)}" disabled></label>
         <label style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst)"><input type="checkbox" id="priv" style="width:22px;height:22px;flex:none;margin:0"> <span>Pročitao/la sam <a href="https://www.animolio.eu/zastita-privatnosti" target="_blank" rel="noopener">Zaštitu privatnosti</a>.</span></label>
         <p class="poruka" role="alert"></p>
@@ -45,8 +46,10 @@
       if (naziv.length < 2) return A.greska('Upišite naziv obrta, tvrtke ili ime i prezime.');
       if (!oibIspravan(oib)) return A.greska('OIB nije ispravan. Provjerite znamenke.');
       if (adr.length < 5) return A.greska('Upišite adresu lokacije.');
+      const vrsta = A.app.querySelector('#vrsta').value;
+      if (!vrsta) return A.greska('Odaberite oblik suradnje.');
       if (!A.app.querySelector('#priv').checked) return A.greska('Potvrdite da ste pročitali Zaštitu privatnosti.');
-      const red = { naziv, oib, adresa: adr }; if (agent) red.agent_id = agent.id;
+      const red = { naziv, oib, adresa: adr, vrsta }; if (agent) red.agent_id = agent.id;
       A.zauzeto(b, true);
       const { data: po } = await A.sb.from('agent_postavke').select('partner_ugovor_u_aplikaciji').maybeSingle();
       A.zauzeto(b, false);
@@ -196,11 +199,13 @@
         <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45">${PRAVILA.map((t) => `<li>${t}</li>`).join('')}</ul>
         ${p.pravila_procitana ? '<span class="sitno">Potvrđeno.</span>' : '<button class="gumb mali" id="procitao">Pročitao/la sam što smijemo reći kupcima</button>'}
       </div>
-      ${p.potpisano ? '<button class="gumb drugi" type="button" id="mojUgovor">Ugovor o suradnji</button>' : ''}
+      ${p.potpisano ? '<button class="gumb drugi" type="button" id="mojUgovor">Ugovor o suradnji</button>' : ugovorKartica(A, p)}
       <p class="poruka" role="alert"></p><div class="dno"><button class="veza" id="odjava">Odjava</button></div>`);
     A.app.querySelector('#odjava').addEventListener('click', odjava);
     A.app.querySelector('#letak').addEventListener('click', () => { if (window.AnimolioLetak) window.AnimolioLetak.otvori({ kod: p.kod, naziv: p.naziv, link }); });
     const mu = A.app.querySelector('#mojUgovor'); if (mu) mu.addEventListener('click', zaslonMojUgovor);
+    const ui = A.app.querySelector('#ugIspis'); if (ui) ui.addEventListener('click', () => window.AnimolioUgovorPartner.otvoriIspis(p));
+    const us = A.app.querySelector('#ugSnimi'); if (us) us.addEventListener('click', zaslonSnimiUgovor);
     uzorci(A, A.app.querySelector('#uzorci'), pocetna);
     A.vezPostavke(pocetna);
     if (window.AnimolioNovo) window.AnimolioNovo.u(A, 'partner', A.app.querySelector('#novo'), pocetna);
@@ -213,6 +218,54 @@
       A.zauzeto(pr, true); const { error } = await A.sb.rpc('partner_procitao'); A.zauzeto(pr, false);
       if (error) return A.greska('Nije spremljeno. Pokušajte ponovno.');
       PT.p.pravila_procitana = new Date().toISOString(); pocetna();
+    });
+  }
+
+  // Ugovor na papiru (26.12.2026.): aplikacija bira ugovor prema obliku suradnje; partner ispiše, potpiše i snimi; MOZON pregleda i prihvati.
+  function ugovorKartica(A, p) {
+    if (p.ugovor_potpisan) return '<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Ugovor je potpisan i prihvaćen.</span></div>';
+    if (p.ugovor_sken_poslano) return '<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Potpisani ugovor je poslan. MOZON ga pregledava.</span></div>';
+    if (p.vrsta && p.vrsta !== 'tvrtka') return '<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Ugovor za vaš oblik suradnje je u pripremi. MOZON će vam se javiti e-poštom.</span></div>';
+    return `<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span>
+      <span>1. Ispišite ugovor. MOZON ga je već potpisao.</span><span>2. Potpišite ga rukom.</span><span>3. Snimite sve stranice mobitelom i pošaljite.</span>
+      <button class="gumb mali" type="button" id="ugIspis">Ispiši ugovor</button>
+      <button class="gumb mali drugi" type="button" id="ugSnimi">Snimi potpisani ugovor</button></div>`;
+  }
+
+  const dimenzije = (f) => new Promise((da) => { if (!/^image\//.test(f.type)) return da(null); const u = URL.createObjectURL(f); const i = new Image(); i.onload = () => { URL.revokeObjectURL(u); da([i.naturalWidth, i.naturalHeight]); }; i.onerror = () => { URL.revokeObjectURL(u); da(null); }; i.src = u; });
+
+  function zaslonSnimiUgovor() {
+    const A = PT.A;
+    A.prikazi(`${vrhP(A, true)}<h1>Potpisani ugovor</h1>
+      <p class="sitno">Snimite svaku stranicu posebno, ravno i cijelu, pri dobrom svjetlu. Može i jedan PDF sa svim stranicama.</p>
+      <label class="polje">Stranice ugovora (fotografije ili PDF, do 10 MB po datoteci)<input type="file" id="ugDat" accept="image/*,application/pdf" capture="environment" multiple></label>
+      <div id="ugPopis" class="sitno"></div>
+      <label style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst)"><input type="checkbox" id="ugSve" style="width:22px;height:22px;flex:none;margin:0"> <span>Snimio/la sam sve stranice, a potpis je vidljiv.</span></label>
+      <p class="poruka" role="alert"></p>
+      <div class="dno"><button class="gumb" type="button" id="ugPosalji">Pošalji</button></div>`, pocetna);
+    const ul = A.app.querySelector('#ugDat'); let datoteke = [];
+    ul.addEventListener('change', () => { datoteke = datoteke.concat(Array.from(ul.files || [])); ul.value = ''; A.app.querySelector('#ugPopis').textContent = datoteke.length ? `Odabrano: ${datoteke.length} ${datoteke.length === 1 ? 'datoteka' : 'datoteke'}.` : ''; });
+    A.app.querySelector('#ugPosalji').addEventListener('click', async (e) => {
+      if (!datoteke.length) return A.greska('Snimite ili odaberite stranice ugovora.');
+      if (datoteke.length > 20) return A.greska('Najviše 20 datoteka.');
+      for (const f of datoteke) {
+        if (f.size > 10485760) return A.greska('Datoteka je veća od 10 MB.');
+        if (!/^image\//.test(f.type) && f.type !== 'application/pdf') return A.greska('Dopuštene su fotografije i PDF.');
+        const d = await dimenzije(f); if (d && Math.min(d[0], d[1]) < 900) return A.greska('Fotografija je premale razlučivosti. Snimite stranicu bliže i oštrije.');
+      }
+      if (!A.app.querySelector('#ugSve').checked) return A.greska('Potvrdite da ste snimili sve stranice.');
+      const b = e.currentTarget; A.zauzeto(b, true); const t = Date.now(); const putanje = [];
+      for (let i = 0; i < datoteke.length; i++) {
+        const f = datoteke[i]; const ext = ((f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'jpg';
+        const put = `${A.S.korisnik.id}/ugovor/${t}-${i + 1}.${ext}`;
+        const up = await A.sb.storage.from('agenti').upload(put, f, { contentType: f.type || undefined, upsert: false });
+        if (up.error) { A.zauzeto(b, false); return A.greska('Datoteka nije učitana. Pokušajte ponovno.'); }
+        putanje.push(put);
+      }
+      const r = await A.sb.rpc('partner_posalji_ugovor', { putanje });
+      A.zauzeto(b, false);
+      if (r.error) return A.greska('Slanje nije uspjelo. Pokušajte ponovno.');
+      PT.p.ugovor_sken = putanje; PT.p.ugovor_sken_poslano = new Date().toISOString(); pocetna();
     });
   }
 
