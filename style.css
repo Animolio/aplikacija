@@ -183,3 +183,11 @@ input[type="file"] { font: inherit; font-size: 15px; color: var(--tekst); paddin
 .clanak ul, .clanak ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .clanak p { margin: 0; }
 #app input[type=number] { height: 54px; border-radius: var(--r); border: 1.5px solid var(--rub); background: var(--kartica); padding: 0 16px; font: inherit; font-size: 17px; color: var(--tekst); width: 100%; }
+
+/* Akademija za agente (26.12.2026.) */
+details.lekcija { margin-bottom: 10px; }
+.lekcija-tekst p { margin: 0 0 10px; line-height: 1.5; }
+.tablica-lekcija { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 14px; }
+.tablica-lekcija th, .tablica-lekcija td { border: 1px solid var(--rub); padding: 6px 8px; text-align: left; vertical-align: top; }
+.tablica-lekcija th { background: var(--kartica); font-weight: 700; }
+.tablica-lekcija td:last-child { color: var(--tekst-sivi, inherit); }

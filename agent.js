@@ -186,15 +186,40 @@
       <h1>${A.esc(a.ime_prezime)}</h1>
       <div class="kartica kod-kartica"><span class="oznaka">VAŠ KOD</span>
         <span class="kod-veliki">${A.esc(a.kod)}</span>
-        <span class="sitno">Kod se aktivira nakon Akademije. Akademija se priprema.</span></div>
+        <span class="sitno">Kod se aktivira kad MOZON potvrdi da ste prošli Akademiju.</span></div>
+      <h2>Akademija</h2>
+      <div id="akademija" class="sitno">Učitavanje lekcija…</div>
       <div class="dno"><button class="veza" id="odjava">Odjava</button></div>`);
     A.app.querySelector('#odjava').addEventListener('click', odjava);
+    akademija(A).then((h) => { const el = A.app.querySelector('#akademija'); if (el) { el.className = ''; el.innerHTML = h; } });
     A.vezPostavke(zaslonOdobren);
     const np = A.app.querySelector('#noviPartner');
     if (np) {
       np.addEventListener('click', () => window.AnimolioPartner.agentQR(A, a, zaslonOdobren));
       window.AnimolioPartner.mojiPartneri(A).then((h) => { const el = A.app.querySelector('#mojiP'); if (el) { el.className = ''; el.innerHTML = h; } });
     }
+  }
+
+  // Akademija (26.12.2026.): agent čita odobrene lekcije; tablicu u tekstu (retci s |) prikazuje kao tablicu.
+  function lekcijaHtml(A, tekst) {
+    const blokovi = String(tekst || '').split(/\n\s*\n/);
+    return blokovi.map((b) => {
+      const r = b.split('\n').map((x) => x.trim()).filter(Boolean);
+      if (r.length > 1 && r.every((x) => x.startsWith('|'))) {
+        const celije = (x) => x.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => A.esc(c.trim()));
+        const tijelo = r.filter((x) => !/^\|[\s|:-]+\|?$/.test(x));
+        const [glava, ...ostalo] = tijelo;
+        return `<table class="tablica-lekcija"><thead><tr>${celije(glava).map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${ostalo.map((x) => `<tr>${celije(x).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      }
+      return `<p>${r.map((x) => A.esc(x)).join('<br>')}</p>`;
+    }).join('');
+  }
+
+  async function akademija(A) {
+    const { data, error } = await A.sb.from('akademija_lekcije').select('redni, naslov, tekst').eq('odobreno', true).order('redni');
+    if (error) return '<div class="okvir">Lekcije se trenutno ne mogu učitati. Pokušajte ponovno.</div>';
+    if (!data || !data.length) return '<div class="okvir">Lekcije Akademije još nisu objavljene.</div>';
+    return data.map((l) => `<details class="kartica blog lekcija"><summary><span class="oznaka">LEKCIJA ${l.redni}</span><span class="naslov-sazetak">${A.esc(l.naslov)}</span></summary><div class="lekcija-tekst">${lekcijaHtml(A, l.tekst)}</div></details>`).join('');
   }
 
   function zaslonKraj() {
