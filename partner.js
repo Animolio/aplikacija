@@ -201,7 +201,7 @@
       <div class="kartica" style="flex-direction:row;align-items:center;gap:16px"><div class="qr-okvir">${qrSvg(link, 120)}</div>
         <div style="display:flex;flex-direction:column;gap:6px"><span class="oznaka">KOD ZA KUPCE</span><span class="kod-srednji">${A.esc(p.kod)}</span></div></div>
       <button class="gumb" type="button" id="letak">Letak za ispis</button>
-      <button class="gumb" type="button" id="objaveMreze">Objave za društvene mreže</button>
+      <button class="gumb" type="button" id="objaveMreze">Posteri za društvene mreže</button>
       <button class="gumb drugi" id="dijeli">Podijeli poveznicu za kupce</button>
       <div class="kartica"><span class="oznaka">AKADEMIJA ZA PARTNERE</span>
         <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.45">${PRAVILA.map((t) => `<li>${t}</li>`).join('')}</ul>
