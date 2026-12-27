@@ -199,7 +199,7 @@
     if (!el) return;
     const { data, error } = await A.sb.from('agent_mjere').select('vrsta, razlog, rok, stvoreno').is('zatvoreno', null).order('stvoreno', { ascending: false });
     if (error || !data || !data.length) { el.innerHTML = ''; return; }
-    el.innerHTML = data.map((m) => `<div class="kartica" style="border-color:var(--greska)"><span class="oznaka">OBAVIJEST MOZON-a · ${A.esc(VRSTA[m.vrsta] || m.vrsta)}</span><span>${A.esc(m.razlog)}</span><span class="sitno">Poslano ${datumM(m.stvoreno)}${m.rok ? ' · rok ' + datumM(m.rok) : ''}. Pitanja: animolio@mozon.hr</span></div>`).join('');
+    el.innerHTML = data.map((m) => `<div class="kartica" style="border-color:var(--greska)"><span class="oznaka">OBAVIJEST MOZON-a · ${A.esc(VRSTA[m.vrsta] || m.vrsta)}</span><span>${A.esc(m.razlog)}</span><span class="sitno">Poslano ${datumM(m.stvoreno)}${m.rok ? ' · rok ' + datumM(m.rok) : ''} · Pitanja: animolio@mozon.hr</span></div>`).join('');
   }
   AG.vezUgovor = (A, a, natrag) => {
     mjere(A, A.app.querySelector('#agMjere'));
