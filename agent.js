@@ -23,7 +23,7 @@
 
   const AG = {
     vezaUlaz() {
-      return zastavica('animolio_proba') === '1' ? '<button class="veza" type="button" id="agentUlaz">Postanite Animolio Agent</button>' : '';
+      return '<button class="veza" type="button" id="agentUlaz">Postanite Animolio Agent</button>'; // otvoreno svima 27.12.2026. (Zdravko)
     },
     // Poziva se iz app.js nakon prijave. Vraća true ako agentski dio preuzima.
     async preuzmi(A) {
