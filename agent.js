@@ -1,15 +1,7 @@
-/* Animolio aplikacija — ulaz za agente (3.11.2026.). Probna verzija: tekst ugovora nije konačan. */
+/* Animolio aplikacija — ulaz za agente (3.11.2026.). Ugovor AG-2026-12c (27.12.2026.) u ugovor-agent.js. */
 (function () {
   'use strict';
-  const UGOVOR_VERZIJA = 'nacrt-0';
-  const UGOVOR = [
-    ['Članak 1. Predmet ugovora', '[Tekst ugovora nakon pregleda odvjetnika]'],
-    ['Članak 2. Kod agenta', '[Tekst ugovora]'],
-    ['Članak 3. Provizija i obračun', '[Tekst ugovora]'],
-    ['Članak 4. Isplata', '[Tekst ugovora]'],
-    ['Članak 5. Raskid suradnje s partnerom', '[Tekst ugovora]'],
-    ['Članak 6. Završne odredbe', '[Tekst ugovora]']
-  ];
+  const UG = () => window.AnimolioUgovorAgent; // ugovor-agent.js (AG-2026-12c)
   const zastavica = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
   try { if (new URLSearchParams(location.search).get('proba') === '1') zastavica('animolio_proba', '1'); } catch (e) {}
 
@@ -66,6 +58,7 @@
       <form id="f" style="display:flex;flex-direction:column;gap:14px;flex:1">
         <label class="polje">Ime i prezime<input type="text" id="ime" autocomplete="name" maxlength="80" value="${A.esc(a.ime_prezime || '')}"></label>
         <label class="polje">OIB<input type="text" id="oib" inputmode="numeric" maxlength="11" value="${A.esc(a.oib || '')}"></label>
+        <label class="polje">Adresa (ulica i broj, poštanski broj, mjesto)<input type="text" id="adresa" autocomplete="street-address" maxlength="160" value="${A.esc(a.adresa || '')}"></label>
         <label class="polje">E-pošta<input type="email" value="${A.esc(A.S.korisnik.email)}" disabled></label>
         <label class="polje">IBAN za isplatu provizije<input type="text" id="iban" autocapitalize="characters" value="${A.esc(a.iban || '')}"></label>
         <p class="sitno">Ako prijava ne bude odobrena, podatke brišemo.</p>
@@ -78,14 +71,16 @@
       const b = e.submitter;
       const ime = A.app.querySelector('#ime').value.trim().replace(/\s+/g, ' ');
       const oib = A.app.querySelector('#oib').value.replace(/\D/g, '');
+      const adresa = A.app.querySelector('#adresa').value.trim().replace(/\s+/g, ' ');
       const iban = A.app.querySelector('#iban').value.toUpperCase().replace(/\s/g, '');
       if (ime.length < 3 || !ime.includes(' ')) return A.greska('Upišite ime i prezime.');
       if (!oibIspravan(oib)) return A.greska('OIB nije ispravan. Provjerite znamenke.');
+      if (adresa.length < 8 || !/\d/.test(adresa)) return A.greska('Upišite adresu: ulicu i broj, poštanski broj i mjesto.');
       if (!ibanIspravan(iban)) return A.greska('IBAN nije ispravan. Provjerite slova i znamenke.');
       A.zauzeto(b, true);
       const r = AG.a
-        ? await A.sb.from('agenti').update({ ime_prezime: ime, oib, iban }).eq('id', A.S.korisnik.id).select('*').single()
-        : await A.sb.from('agenti').insert({ ime_prezime: ime, oib, iban }).select('*').single();
+        ? await A.sb.from('agenti').update({ ime_prezime: ime, oib, iban, adresa }).eq('id', A.S.korisnik.id).select('*').single()
+        : await A.sb.from('agenti').insert({ ime_prezime: ime, oib, iban, adresa }).select('*').single();
       A.zauzeto(b, false);
       if (r.error) return A.greska(r.error.code === '23505' ? 'Prijava s ovim OIB-om već postoji. Prijavite se adresom e-pošte s kojom ste se prvi put prijavili ili pišite na animolio@mozon.hr.' : 'Podaci nisu spremljeni. Pokušajte ponovno.');
       AG.a = r.data; zaslonUgovor();
@@ -94,11 +89,12 @@
 
   function zaslonUgovor() {
     const A = AG.A; let procitano = false; let kodOk = false; let crtano = false;
-    const tekst = UGOVOR.map(([n, t]) => `<b style="color:var(--tekst)">${n}</b><span>${t}</span>`).join('');
+    const pod = Object.assign({}, AG.a, { email: A.S.korisnik.email });
+    const tekst = UG().html(pod);
     A.prikazi(`${vrhAgent(A, true)}${traka(2)}
       <h1 style="font-size:26px">Ugovor o suradnji</h1>
-      <div class="okvir" style="font-size:13px">Probna verzija: tekst ugovora još nije konačan.</div>
-      <div id="ugovor" tabindex="0" style="height:220px;overflow-y:auto;border:1px solid var(--rub);border-radius:14px;background:var(--kartica);padding:16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5;color:var(--tekst)">${tekst}<span style="font-weight:700;text-align:center;color:var(--tekst)">Kraj ugovora</span></div>
+      <p class="sitno" style="margin:0">Verzija ${UG().VERZIJA}. Pročitajte ugovor i Pravila provizije i razina do kraja.</p>
+      <div id="ugovor" tabindex="0" style="height:220px;overflow-y:auto;border:1px solid var(--rub);border-radius:14px;background:var(--kartica);padding:16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5;color:var(--tekst)">${tekst}<div id="pravilaUg" style="display:flex;flex-direction:column;gap:8px"><span class="sitno">Učitavam Pravila provizije i razina…</span></div><span style="font-weight:700;text-align:center;color:var(--tekst)">Kraj ugovora</span></div>
       <div id="korak2" style="display:flex;flex-direction:column;gap:10px;opacity:.4;pointer-events:none">
         <button class="gumb drugi" type="button" id="posaljiKod">Pošalji kod za potpis na ${A.esc(A.S.korisnik.email)}</button>
         <input type="text" id="kodPotpis" class="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-label="Kod za potpis" placeholder="">
@@ -118,7 +114,8 @@
       gb.textContent = kodOk && crtano ? 'Potpiši i pošalji' : (kodOk ? 'Potpišite se prstom' : 'Upišite kod iz e-pošte');
     };
     const provjeriKraj = () => { if (ug.scrollTop + ug.clientHeight >= ug.scrollHeight - 8) { procitano = true; osvjezi(); } };
-    ug.addEventListener('scroll', provjeriKraj); setTimeout(provjeriKraj, 50);
+    ug.addEventListener('scroll', provjeriKraj);
+    UG().pravila(A.sb).then((h) => { const el = A.app.querySelector('#pravilaUg'); if (el) el.innerHTML = h; setTimeout(provjeriKraj, 50); });
 
     A.app.querySelector('#posaljiKod').addEventListener('click', async (e) => {
       A.zauzeto(e.target, true);
@@ -152,8 +149,8 @@
 
     gb.addEventListener('click', async () => {
       A.zauzeto(gb, true);
-      const hash = await sha256(UGOVOR_VERZIJA + '\n' + UGOVOR.map((u) => u.join('\n')).join('\n'));
-      const { data, error } = await A.sb.from('agenti').update({ ugovor_verzija: UGOVOR_VERZIJA, ugovor_hash: hash, potpis: c.toDataURL('image/png'), stanje: 'potpisano' }).eq('id', A.S.korisnik.id).select('*').single();
+      const hash = await UG().sazetak(pod);
+      const { data, error } = await A.sb.from('agenti').update({ ugovor_verzija: UG().VERZIJA, ugovor_hash: hash, potpis: c.toDataURL('image/png'), stanje: 'potpisano' }).eq('id', A.S.korisnik.id).select('*').single();
       A.zauzeto(gb, false);
       if (error) return A.greska('Potpis nije spremljen. Pokušajte ponovno.');
       AG.a = data; zastavica('animolio_namjera', null); zaslonCeka();
