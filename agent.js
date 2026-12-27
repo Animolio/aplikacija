@@ -184,15 +184,25 @@
   // Ugovor na papiru (27.12.2026., kao kod partnera): agent ispiše ugovor koji je MOZON potpisao, potpiše ga rukom i snimi; MOZON prihvaća u desku.
   AG.ugovorKartica = (A, a) => {
     if (!a || a.stanje !== 'odobren') return '';
-    if (a.ugovor_potpisan) return '';
-    if (a.ugovor_sken_poslano) return '<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Potpisani ugovor je poslan. MOZON ga pregledava.</span></div>';
-    return `<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span>
+    if (a.ugovor_potpisan) return '<div id="agMjere"></div>';
+    if (a.ugovor_sken_poslano) return '<div id="agMjere"></div><div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Potpisani ugovor je poslan. MOZON ga pregledava.</span></div>';
+    return `<div id="agMjere"></div><div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span>
       <span>1. Ispišite ugovor. MOZON ga je već potpisao.</span><span>2. Potpišite ga rukom.</span><span>3. Snimite sve stranice mobitelom i pošaljite.</span>
       <span class="sitno">Provizija se isplaćuje tek kad MOZON prihvati potpisani ugovor.</span>
       <button class="gumb mali" type="button" id="agUgIspis">Ispiši ugovor</button>
       <button class="gumb mali drugi" type="button" id="agUgSnimi">Snimi potpisani ugovor</button></div>`;
   };
+  // Mjere MOZON-a (opomena, obustava, upozorenje o neaktivnosti) — ugovor čl. 8.3, 8.5, 8.6; dostava kroz aplikaciju (čl. 9)
+  const VRSTA = { opomena: 'Opomena', obustava: 'Privremena obustava', neaktivnost: 'Upozorenje o neaktivnosti' };
+  const datumM = (d) => { const x = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return `${x.getDate()}. ${x.getMonth() + 1}. ${x.getFullYear()}.`; };
+  async function mjere(A, el) {
+    if (!el) return;
+    const { data, error } = await A.sb.from('agent_mjere').select('vrsta, razlog, rok, stvoreno').is('zatvoreno', null).order('stvoreno', { ascending: false });
+    if (error || !data || !data.length) { el.innerHTML = ''; return; }
+    el.innerHTML = data.map((m) => `<div class="kartica" style="border-color:var(--greska)"><span class="oznaka">OBAVIJEST MOZON-a · ${A.esc(VRSTA[m.vrsta] || m.vrsta)}</span><span>${A.esc(m.razlog)}</span><span class="sitno">Poslano ${datumM(m.stvoreno)}${m.rok ? ' · rok ' + datumM(m.rok) : ''}. Pitanja: animolio@mozon.hr</span></div>`).join('');
+  }
   AG.vezUgovor = (A, a, natrag) => {
+    mjere(A, A.app.querySelector('#agMjere'));
     const ui = A.app.querySelector('#agUgIspis');
     if (ui) ui.addEventListener('click', () => UG().otvoriIspis(Object.assign({ email: A.S.korisnik.email }, a), A.sb.rpc('mozon_potpis').then((r) => r.data), UG().pravila(A.sb)));
     const us = A.app.querySelector('#agUgSnimi');

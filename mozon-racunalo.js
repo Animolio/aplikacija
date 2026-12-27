@@ -72,16 +72,54 @@
     });
   }
 
+  const VRSTA_MJERE = { opomena: 'Opomena', obustava: 'Obustava', neaktivnost: 'Upozorenje o neaktivnosti' };
+  const ROK_MJERE = { opomena: 15, obustava: 60, neaktivnost: 30 };
   async function agenti(g) {
-    const d = await rpc('mozon_agenti');
-    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Ugovor</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
+    const [d, akt] = await Promise.all([rpc('mozon_agenti'), rpc('mozon_agenti_aktivnost').catch(() => [])]);
+    const AK = {}; (akt || []).forEach((x) => { AK[x.agent_id] = x; });
+    const mjeseci = (x) => (Date.now() - new Date(String(x).length === 10 ? x + 'T12:00:00' : x).getTime()) / 2629800000;
+    const aktivnost = (a) => {
+      const k = AK[a.id] || {}; const zadnje = [k.zadnja_provizija, k.zadnji_partner, a.odobreno].filter(Boolean).sort().pop();
+      const neakt = a.stanje === 'odobren' && zadnje && mjeseci(zadnje) >= 5;
+      const otv = (k.mjere || []).filter((m) => !m.zatvoreno);
+      return `<span class="sitno">Provizija: ${k.zadnja_provizija ? dan(k.zadnja_provizija) : '—'} · Partner: ${k.zadnji_partner ? dan(k.zadnji_partner) : '—'}</span>${neakt ? '<br><b class="sitno">Neaktivan 5+ mjeseci</b>' : ''}${otv.map((m) => `<br><span class="oznakaS ceka">${VRSTA_MJERE[m.vrsta]}${m.rok ? ' do ' + dan(m.rok) : ''}</span> <button class="mali" data-a="mzatvori" data-m="${m.id}">Zatvori</button>`).join('')}${a.stanje === 'odobren' ? '<br><button class="mali" data-a="mjera">Nova mjera</button>' : ''}`;
+    };
+    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Ugovor</th><th>Aktivnost i mjere</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
       ${d.map((a) => `<tr data-id="${a.id}"><td><b>${esc(a.ime_prezime)}</b></td><td>${esc(a.email)}</td><td><b>${esc(a.kod)}</b></td><td>${datum(a.odobreno)}</td>
         <td>${a.ugovor_potpisan ? `Prihvaćen ${dan(a.ugovor_potpisan)}<br><button class="mali" data-a="agsken">Pogledaj snimku</button>` : a.ugovor_sken_poslano ? `<b>Snimka stigla</b> · ${datum(a.ugovor_sken_poslano)}<br><button class="mali glavni" data-a="agsken">Pregledaj</button>` : a.stanje === 'odobren' ? '<span class="sitno">Čeka potpisani ugovor</span>' : ''}</td>
+        <td>${aktivnost(a)}</td>
         <td>${a.akademija_polozena ? 'Položena ' + datum(a.akademija_polozena) : (a.stanje === 'odobren' ? '<button class="mali" data-a="akad">Označi položenom</button>' : '')}</td>
         <td><span class="oznakaS">${STANJE[a.stanje]}</span></td><td>${a.stanje === 'odobren' ? '<button class="mali" data-a="raskid">Raskid suradnje</button>' : ''}</td></tr>`).join('')}</tbody></table><p class="poruka" role="alert"></p>` : '<p class="sitno">Još nema odobrenih agenata.</p>');
     const tb = g.querySelector('tbody'); if (!tb) return;
     tb.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr').dataset.id;
+      if (b.dataset.a === 'mzatvori') {
+        b.disabled = true;
+        try { await rpc('mozon_agent_mjera_zatvori', { mjera: Number(b.dataset.m) }); prikazi(); } catch (er) { b.disabled = false; g.querySelector('.poruka').textContent = 'Radnja nije uspjela.'; }
+        return;
+      }
+      if (b.dataset.a === 'mjera') {
+        const x = d.find((y) => y.id === id); if (!x) return;
+        const okv = document.createElement('div'); okv.className = 'kartica'; okv.style.marginTop = '14px';
+        okv.innerHTML = `<b>Nova mjera · ${esc(x.ime_prezime)}</b>
+          <span class="sitno">Agent mjeru vidi u aplikaciji (ugovor čl. 8.3, 8.5, 8.6 i čl. 9). Obustava koda u web trgovini nije automatska.</span>
+          <label class="polje">Vrsta<select id="mVrsta"><option value="opomena">Opomena — rok 15 dana za ispravak (čl. 8.3)</option><option value="obustava">Obustava kodova i spornih provizija — najdulje 60 dana (čl. 8.5)</option><option value="neaktivnost">Upozorenje o neaktivnosti — 30 dana (čl. 8.6)</option></select></label>
+          <label class="polje">Razlog (agent ga vidi)<textarea id="mRazlog" rows="3" maxlength="600"></textarea></label>
+          <div style="display:flex;gap:10px"><button class="mali glavni" data-b="spremi">Spremi i javi agentu</button> <button class="mali" data-b="odustani">Odustani</button></div>`;
+        g.appendChild(okv);
+        const vr = okv.querySelector('#mVrsta'); const rz = okv.querySelector('#mRazlog');
+        vr.addEventListener('change', () => { if (vr.value === 'neaktivnost' && !rz.value) rz.value = 'U zadnjih 5 mjeseci nema nijedne provizije ni novog partnera. Ako u 30 dana ne ostvarite proviziju ili ne prijavite partnera, ugovor prestaje (čl. 8.6).'; });
+        okv.addEventListener('click', async (ev) => {
+          const bb = ev.target.closest('[data-b]'); if (!bb) return;
+          if (bb.dataset.b === 'odustani') { okv.remove(); return; }
+          if (!rz.value.trim()) { g.querySelector('.poruka').textContent = 'Upišite razlog.'; return; }
+          const rok = new Date(Date.now() + ROK_MJERE[vr.value] * 86400000); const rokS = `${rok.getFullYear()}-${String(rok.getMonth() + 1).padStart(2, '0')}-${String(rok.getDate()).padStart(2, '0')}`;
+          bb.disabled = true;
+          try { await rpc('mozon_agent_mjera', { agent: id, vrsta: vr.value, razlog: rz.value.trim(), rok: rokS }); prikazi(); }
+          catch (er) { bb.disabled = false; g.querySelector('.poruka').textContent = 'Mjera nije spremljena.'; }
+        });
+        return;
+      }
       if (b.dataset.a === 'agsken') {
         const x = d.find((y) => y.id === id); if (!x) return;
         const urls = await Promise.all((x.ugovor_sken || []).map(async (put) => { const { data } = await sb.storage.from('agenti').createSignedUrl(put, 3600); return { put, url: data && data.signedUrl }; }));
