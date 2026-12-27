@@ -7,7 +7,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const datum = (d) => d ? new Date(d).toLocaleString('hr-HR', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   const eur = (x) => Number(x || 0).toLocaleString('hr-HR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-  const STANJE = { prijava: 'Nije potpisao', potpisano: 'Čeka odobrenje', odobren: 'Odobren', odbijen: 'Odbijen', raskinut: 'Raskinut' };
+  const STANJE = { prijava: 'Nije poslao', potpisano: 'Čeka odobrenje', odobren: 'Odobren', odbijen: 'Odbijen', raskinut: 'Raskinut' };
   const SEKCIJE = [['prijave', 'Prijave agenata'], ['agenti', 'Agenti'], ['partneri', 'Partneri'], ['kodovi', 'Kodovi za popust'], ['prodaje', 'Prodaje po kodu'], ['provizija', 'Provizija i razine'], ['zahtjevi', 'Zahtjevi za isplatu'], ['ppartneri', 'Provizija partnera'], ['veleprodaja', 'Veleprodaja'], ['uzorci', 'Uzorci'], ['obavijesti', 'Obavijesti i ankete'], ['klub', 'Klub']];
   let email = ''; let aktivna = 'prijave'; let cekaBroj = 0;
 
@@ -55,9 +55,9 @@
     const d = (await rpc('mozon_prijave')).filter((p) => p.stanje === 'potpisano' || p.stanje === 'prijava');
     cekaBroj = d.filter((p) => p.stanje === 'potpisano').length; okvir(); g = m.querySelector('#g');
     if (!d.length) { g.innerHTML = naslov('Prijave agenata') + '<p class="sitno">Nema prijava koje čekaju.</p>'; return; }
-    g.innerHTML = naslov('Prijave agenata', 'Odbijanjem se podaci prijave brišu.') + `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>OIB</th><th>IBAN</th><th>Potpis</th><th>Stanje</th><th></th></tr></thead><tbody>
+    g.innerHTML = naslov('Prijave agenata', 'Odbijanjem se podaci prijave brišu.') + `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>OIB</th><th>IBAN</th><th>Adresa</th><th>Prijava poslana</th><th>Stanje</th><th></th></tr></thead><tbody>
       ${d.map((p) => `<tr data-id="${p.id}"><td><b>${esc(p.ime_prezime)}</b></td><td>${esc(p.email)}</td><td>${esc(p.oib)}</td><td>${esc(p.iban)}</td>
-        <td>${p.potpis && /^data:image\/png;base64,/.test(p.potpis) ? `<img class="potpisImg" src="${p.potpis}" alt="Potpis">` : ''}<span class="sitno">${datum(p.potpisano)}${p.ugovor_verzija ? ' · ' + esc(p.ugovor_verzija) : ''}</span></td>
+        <td>${esc(p.adresa || '')}</td><td><span class="sitno">${datum(p.potpisano)}${p.ugovor_verzija ? ' · ' + esc(p.ugovor_verzija) : ''}</span></td>
         <td><span class="oznakaS ${p.stanje === 'potpisano' ? 'ceka' : ''}">${STANJE[p.stanje]}</span></td>
         <td>${p.stanje === 'potpisano' ? '<button class="mali glavni" data-a="odobri">Odobri</button> <button class="mali" data-a="odbij">Odbij</button>' : ''}</td></tr>`).join('')}</tbody></table><p class="poruka" role="alert"></p>`;
     g.querySelector('tbody').addEventListener('click', async (e) => {
@@ -74,13 +74,29 @@
 
   async function agenti(g) {
     const d = await rpc('mozon_agenti');
-    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
+    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Ugovor</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
       ${d.map((a) => `<tr data-id="${a.id}"><td><b>${esc(a.ime_prezime)}</b></td><td>${esc(a.email)}</td><td><b>${esc(a.kod)}</b></td><td>${datum(a.odobreno)}</td>
+        <td>${a.ugovor_potpisan ? `Prihvaćen ${dan(a.ugovor_potpisan)}<br><button class="mali" data-a="agsken">Pogledaj snimku</button>` : a.ugovor_sken_poslano ? `<b>Snimka stigla</b> · ${datum(a.ugovor_sken_poslano)}<br><button class="mali glavni" data-a="agsken">Pregledaj</button>` : a.stanje === 'odobren' ? '<span class="sitno">Čeka potpisani ugovor</span>' : ''}</td>
         <td>${a.akademija_polozena ? 'Položena ' + datum(a.akademija_polozena) : (a.stanje === 'odobren' ? '<button class="mali" data-a="akad">Označi položenom</button>' : '')}</td>
         <td><span class="oznakaS">${STANJE[a.stanje]}</span></td><td>${a.stanje === 'odobren' ? '<button class="mali" data-a="raskid">Raskid suradnje</button>' : ''}</td></tr>`).join('')}</tbody></table><p class="poruka" role="alert"></p>` : '<p class="sitno">Još nema odobrenih agenata.</p>');
     const tb = g.querySelector('tbody'); if (!tb) return;
     tb.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr').dataset.id;
+      if (b.dataset.a === 'agsken') {
+        const x = d.find((y) => y.id === id); if (!x) return;
+        const urls = await Promise.all((x.ugovor_sken || []).map(async (put) => { const { data } = await sb.storage.from('agenti').createSignedUrl(put, 3600); return { put, url: data && data.signedUrl }; }));
+        const okv = document.createElement('div'); okv.className = 'kartica'; okv.style.marginTop = '14px';
+        okv.innerHTML = `<b>Potpisani ugovor · ${esc(x.ime_prezime)}${x.ugovor_verzija ? ' · ' + esc(x.ugovor_verzija) : ''}</b>${x.adresa ? `<span class="sitno">${esc(x.adresa)}</span>` : ''}
+          <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0">${urls.map((u, i) => u.url ? `<a href="${u.url}" target="_blank" rel="noopener">Stranica ${i + 1}</a>` : `<span class="sitno">Stranica ${i + 1} se ne može otvoriti</span>`).join('')}</div>
+          ${x.ugovor_potpisan ? '' : '<div style="display:flex;gap:10px"><button class="mali glavni" data-b="ok">Prihvati ugovor</button> <button class="mali" data-b="vrati">Vrati agentu</button></div>'}`;
+        g.appendChild(okv);
+        okv.addEventListener('click', async (ev) => {
+          const bb = ev.target.closest('[data-b]'); if (!bb) return; bb.disabled = true;
+          try { await rpc('mozon_agent_ugovor', { agent: id, prihvati: bb.dataset.b === 'ok' }); prikazi(); }
+          catch (er) { bb.disabled = false; g.querySelector('.poruka').textContent = 'Radnja nije uspjela.'; }
+        });
+        return;
+      }
       if (b.dataset.a === 'raskid' && b.textContent !== 'Potvrdi raskid') { b.textContent = 'Potvrdi raskid'; return; }
       b.disabled = true;
       try { await rpc(b.dataset.a === 'akad' ? 'mozon_akademija' : 'mozon_raskini', { agent: id }); prikazi(); }
@@ -216,6 +232,21 @@
         return;
       }
       if (b.dataset.a === 'odbij' && b.textContent !== 'Potvrdi brisanje') { b.textContent = 'Potvrdi brisanje'; return; }
+      if (b.dataset.a === 'agsken') {
+        const x = d.find((y) => y.id === id); if (!x) return;
+        const urls = await Promise.all((x.ugovor_sken || []).map(async (put) => { const { data } = await sb.storage.from('agenti').createSignedUrl(put, 3600); return { put, url: data && data.signedUrl }; }));
+        const okv = document.createElement('div'); okv.className = 'kartica'; okv.style.marginTop = '14px';
+        okv.innerHTML = `<b>Potpisani ugovor · ${esc(x.ime_prezime)}${x.ugovor_verzija ? ' · ' + esc(x.ugovor_verzija) : ''}</b>${x.adresa ? `<span class="sitno">${esc(x.adresa)}</span>` : ''}
+          <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0">${urls.map((u, i) => u.url ? `<a href="${u.url}" target="_blank" rel="noopener">Stranica ${i + 1}</a>` : `<span class="sitno">Stranica ${i + 1} se ne može otvoriti</span>`).join('')}</div>
+          ${x.ugovor_potpisan ? '' : '<div style="display:flex;gap:10px"><button class="mali glavni" data-b="ok">Prihvati ugovor</button> <button class="mali" data-b="vrati">Vrati agentu</button></div>'}`;
+        g.appendChild(okv);
+        okv.addEventListener('click', async (ev) => {
+          const bb = ev.target.closest('[data-b]'); if (!bb) return; bb.disabled = true;
+          try { await rpc('mozon_agent_ugovor', { agent: id, prihvati: bb.dataset.b === 'ok' }); prikazi(); }
+          catch (er) { bb.disabled = false; g.querySelector('.poruka').textContent = 'Radnja nije uspjela.'; }
+        });
+        return;
+      }
       if (b.dataset.a === 'raskid' && b.textContent !== 'Potvrdi raskid') { b.textContent = 'Potvrdi raskid'; return; }
       b.disabled = true;
       try {

@@ -65,5 +65,33 @@
     return clanci(a).map(([n, t]) => `<b style="color:var(--tekst)">${esc(n)}</b>${t.split('\n').map((r) => `<span>${esc(r)}</span>`).join('')}`).join('');
   }
 
-  window.AnimolioUgovorAgent = { VERZIJA, clanci, html, sazetak, pravila };
+
+  // Ispis za vlastoručni potpis (27.12.2026., kao kod partnera): MOZON je potpisao odobrenjem prijave; Agent potpisuje rukom i snima ugovor u aplikaciji.
+  function ispis(a, potpis, pravilaHtml) {
+    const s = a || {}; const d = s.odobreno ? new Date(s.odobreno) : new Date();
+    const dat = `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}.`;
+    const tijelo = clanci(s).map(([n, t]) => `<h3>${esc(n)}</h3>${t.split('\n').map((r) => `<p>${esc(r)}</p>`).join('')}`).join('');
+    const pr = String(pravilaHtml || '').replace(/<b[^>]*>/g, '<h3>').replace(/<\/b>/g, '</h3>').replace(/<span[^>]*>/g, '<p>').replace(/<\/span>/g, '</p>');
+    return `<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Ugovor · ${esc(s.ime_prezime || '')}</title><style>
+@page{size:A4;margin:16mm 18mm}body{font-family:Arial,sans-serif;color:#3A2A21;font-size:10.5pt;line-height:1.45;margin:0}
+h1{font-size:15pt;text-align:center;margin:0 0 2mm}.v{text-align:center;color:#6B5445;margin:0 0 6mm}h3{font-size:11pt;margin:5mm 0 1mm}p{margin:0 0 1mm}
+table{border-collapse:collapse;margin:2mm 0}td,th{border:1px solid #BBA996;padding:1mm 2mm;font-size:9.5pt;text-align:left}
+.pot{display:flex;gap:12mm;margin-top:12mm;page-break-inside:avoid}.pot div{flex:1}.cr{border-bottom:1px solid #3A2A21;height:16mm;margin:3mm 0 1mm}.pot img{height:16mm;max-width:60mm;object-fit:contain;display:block;margin:3mm 0 1mm}
+.s{font-size:8.5pt;color:#6B5445;margin-top:8mm}</style></head><body>
+<h1>UGOVOR O SURADNJI — AGENT ANIMOLIO</h1><p class="v">Verzija ${VERZIJA}</p>${tijelo}${pr}
+<div class="pot"><div><p><b>Za Naručitelja</b></p><p>MOZON d.o.o., Zdravko Medved, direktor</p>${potpis && /^data:image\/png;base64,/.test(potpis) ? `<img src="${potpis}" alt="">` : '<div class="cr"></div>'}<p>Potpisano u aplikaciji Animolio, ${dat}</p></div>
+<div><p><b>Agent</b></p><p>${esc(s.ime_prezime || '')}</p><div class="cr"></div><p>Potpis</p><p>Mjesto i datum: ______________________</p></div></div>
+<p class="s">Potpisani ugovor fotografirajte ili skenirajte u aplikaciji Animolio (sve stranice). Verzija ${VERZIJA}.</p></body></html>`;
+  }
+  // potpisP i pravilaP: obećanja; prozor se otvara odmah zbog blokatora skočnih prozora.
+  async function otvoriIspis(a, potpisP, pravilaP) {
+    const w = window.open('', '_blank');
+    let potpis = null; let pr = ''; try { potpis = await potpisP; } catch (e) {} try { pr = await pravilaP; } catch (e) {}
+    const h = ispis(a, potpis, pr);
+    if (!w) { location.href = URL.createObjectURL(new Blob([h], { type: 'text/html' })); return; }
+    w.document.open(); w.document.write(h); w.document.close();
+    setTimeout(() => { try { w.print(); } catch (e) {} }, 700);
+  }
+
+  window.AnimolioUgovorAgent = { VERZIJA, clanci, html, sazetak, pravila, ispis, otvoriIspis };
 })();

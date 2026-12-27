@@ -17,10 +17,6 @@
     let ost = 0; for (const z of pr) ost = (ost * 10 + Number(z)) % 97;
     return ost === 1;
   }
-  async function sha256(t) {
-    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
   const dobro = (da) => { const p = document.querySelector('.poruka'); if (p) p.style.color = da ? 'var(--tekst)' : ''; };
   const vrhAgent = (A, natrag) => A.vrh(natrag).replace('>ANIMOLIO<', '>ANIMOLIO AGENT<');
   const traka = (k) => `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px">${[1, 2, 3, 4].map((i) => `<div style="height:4px;border-radius:4px;background:${i <= k ? 'var(--tekst)' : 'var(--rub)'}"></div>`).join('')}</div>`;
@@ -88,71 +84,35 @@
   }
 
   function zaslonUgovor() {
-    const A = AG.A; let procitano = false; let kodOk = false; let crtano = false;
+    const A = AG.A; let procitano = false;
     const pod = Object.assign({}, AG.a, { email: A.S.korisnik.email });
     const tekst = UG().html(pod);
     A.prikazi(`${vrhAgent(A, true)}${traka(2)}
       <h1 style="font-size:26px">Ugovor o suradnji</h1>
       <p class="sitno" style="margin:0">Verzija ${UG().VERZIJA}. Pročitajte ugovor i Pravila provizije i razina do kraja.</p>
       <div id="ugovor" tabindex="0" style="height:220px;overflow-y:auto;border:1px solid var(--rub);border-radius:14px;background:var(--kartica);padding:16px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5;color:var(--tekst)">${tekst}<div id="pravilaUg" style="display:flex;flex-direction:column;gap:8px"><span class="sitno">Učitavam Pravila provizije i razina…</span></div><span style="font-weight:700;text-align:center;color:var(--tekst)">Kraj ugovora</span></div>
-      <div id="korak2" style="display:flex;flex-direction:column;gap:10px;opacity:.4;pointer-events:none">
-        <button class="gumb drugi" type="button" id="posaljiKod">Pošalji kod za potpis na ${A.esc(A.S.korisnik.email)}</button>
-        <input type="text" id="kodPotpis" class="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-label="Kod za potpis" placeholder="">
-        <div style="position:relative;height:150px;border:1.5px dashed #BBA996;border-radius:14px;background:#FFFFFF">
-          <span style="position:absolute;left:14px;top:10px;font-size:12px;font-weight:600;color:#6E5C50">Potpis prstom</span>
-          <button type="button" id="obrisi" style="position:absolute;right:10px;top:8px;border:1px solid var(--rub);background:var(--kartica);color:var(--tekst);border-radius:10px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;height:36px">Obriši</button>
-          <canvas id="platno" style="width:100%;height:100%;touch-action:none;display:block"></canvas>
-        </div>
-      </div>
+      <label id="korak2" style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst);opacity:.4;pointer-events:none"><input type="checkbox" id="procitao" style="width:22px;height:22px;flex:none;margin:0"> <span>Pročitao/la sam ugovor i Pravila provizije i razina.</span></label>
+      <p class="sitno" style="margin:0">Ugovor se potpisuje na papiru. Kad MOZON odobri prijavu, ovdje ispisujete ugovor koji je MOZON već potpisao, potpisujete ga rukom i snimate mobitelom.</p>
       <p class="poruka" role="alert"></p>
       <div class="dno"><button class="gumb" type="button" id="potpisi" disabled>Pročitajte ugovor do kraja</button></div>`, () => { zaslonPodaci(); });
-    const ug = A.app.querySelector('#ugovor'); const k2 = A.app.querySelector('#korak2'); const gb = A.app.querySelector('#potpisi');
+    const ug = A.app.querySelector('#ugovor'); const k2 = A.app.querySelector('#korak2'); const gb = A.app.querySelector('#potpisi'); const cb = A.app.querySelector('#procitao');
     const osvjezi = () => {
       if (!procitano) return;
       k2.style.opacity = 1; k2.style.pointerEvents = 'auto';
-      gb.disabled = !(kodOk && crtano);
-      gb.textContent = kodOk && crtano ? 'Potpiši i pošalji' : (kodOk ? 'Potpišite se prstom' : 'Upišite kod iz e-pošte');
+      gb.disabled = !cb.checked;
+      gb.textContent = cb.checked ? 'Pošalji prijavu' : 'Potvrdite da ste pročitali ugovor';
     };
     const provjeriKraj = () => { if (ug.scrollTop + ug.clientHeight >= ug.scrollHeight - 8) { procitano = true; osvjezi(); } };
     ug.addEventListener('scroll', provjeriKraj);
+    cb.addEventListener('change', osvjezi);
     UG().pravila(A.sb).then((h) => { const el = A.app.querySelector('#pravilaUg'); if (el) el.innerHTML = h; setTimeout(provjeriKraj, 50); });
-
-    A.app.querySelector('#posaljiKod').addEventListener('click', async (e) => {
-      A.zauzeto(e.target, true);
-      const { error } = await A.sb.auth.signInWithOtp({ email: A.S.korisnik.email, options: { shouldCreateUser: false } });
-      A.zauzeto(e.target, false);
-      A.greska(error ? 'Kod nije poslan. Pričekajte minutu pa pokušajte ponovno.' : 'Kod je poslan. Upišite ga ispod.'); dobro(!error);
-    });
-    const kp = A.app.querySelector('#kodPotpis');
-    const provjeriKod = async (rucno) => {
-      const t = kp.value.replace(/\D/g, '');
-      if (kodOk) return;
-      if (t.length < 8 && !(rucno && t.length >= 6)) { return osvjezi(); }
-      const { error } = await A.sb.auth.verifyOtp({ email: A.S.korisnik.email, token: t, type: 'email' });
-      kodOk = !error; kp.style.borderColor = error ? 'var(--greska)' : 'var(--tekst)';
-      A.greska(error ? 'Kod nije ispravan ili je istekao.' : 'Kod je potvrđen.'); dobro(!error);
-      if (!error) kp.disabled = true;
-      osvjezi();
-    };
-    kp.addEventListener('input', () => provjeriKod(false));
-    kp.addEventListener('change', () => provjeriKod(true));
-
-    const c = A.app.querySelector('#platno'); const x = c.getContext('2d');
-    const velicina = () => { const r = c.getBoundingClientRect(); const d = window.devicePixelRatio || 1; c.width = r.width * d; c.height = r.height * d; x.scale(d, d); x.lineWidth = 2.4; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#3A2A21'; };
-    velicina();
-    let crta = false;
-    const tocka = (ev) => { const r = c.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
-    c.addEventListener('pointerdown', (ev) => { crta = true; c.setPointerCapture(ev.pointerId); const [px, py] = tocka(ev); x.beginPath(); x.moveTo(px, py); });
-    c.addEventListener('pointermove', (ev) => { if (!crta) return; const [px, py] = tocka(ev); x.lineTo(px, py); x.stroke(); if (!crtano) { crtano = true; osvjezi(); } });
-    c.addEventListener('pointerup', () => { crta = false; });
-    A.app.querySelector('#obrisi').addEventListener('click', () => { x.clearRect(0, 0, c.width, c.height); crtano = false; osvjezi(); });
 
     gb.addEventListener('click', async () => {
       A.zauzeto(gb, true);
       const hash = await UG().sazetak(pod);
-      const { data, error } = await A.sb.from('agenti').update({ ugovor_verzija: UG().VERZIJA, ugovor_hash: hash, potpis: c.toDataURL('image/png'), stanje: 'potpisano' }).eq('id', A.S.korisnik.id).select('*').single();
+      const { data, error } = await A.sb.from('agenti').update({ ugovor_verzija: UG().VERZIJA, ugovor_hash: hash, stanje: 'potpisano' }).eq('id', A.S.korisnik.id).select('*').single();
       A.zauzeto(gb, false);
-      if (error) return A.greska('Potpis nije spremljen. Pokušajte ponovno.');
+      if (error) return A.greska('Prijava nije poslana. Pokušajte ponovno.');
       AG.a = data; zastavica('animolio_namjera', null); zaslonCeka();
     });
   }
@@ -161,8 +121,8 @@
     const A = AG.A;
     A.prikazi(`${vrhAgent(A, false)}${traka(3)}
       <div class="sredina centar" style="align-items:center">
-        <h1>Ugovor je poslan</h1>
-        <p style="max-width:300px">MOZON pregledava prijavu i potpisuje ugovor. Kad prijava bude odobrena, ovdje ćete vidjeti svoj kod.</p>
+        <h1>Prijava je poslana</h1>
+        <p style="max-width:300px">MOZON pregledava prijavu. Kad je odobri, ovdje ćete vidjeti svoj kod i ispisati ugovor koji je MOZON već potpisao.</p>
       </div>
       <p class="poruka" role="alert"></p>
       <div class="dno"><button class="gumb drugi" id="osvjezi">Provjeri ponovno</button><button class="veza" id="odjava">Odjava</button></div>`);
@@ -184,10 +144,12 @@
       <div class="kartica kod-kartica"><span class="oznaka">VAŠ KOD</span>
         <span class="kod-veliki">${A.esc(a.kod)}</span>
         <span class="sitno">Kod se aktivira kad MOZON potvrdi da ste prošli Akademiju.</span></div>
+      ${AG.ugovorKartica(A, a)}
       <h2>Akademija</h2>
       <div id="akademija" class="sitno">Učitavanje lekcija…</div>
       <div class="dno"><button class="veza" id="odjava">Odjava</button></div>`);
     A.app.querySelector('#odjava').addEventListener('click', odjava);
+    AG.vezUgovor(A, a, zaslonOdobren);
     akademija(A).then((h) => { const el = A.app.querySelector('#akademija'); if (el) { el.className = ''; el.innerHTML = h; } });
     A.vezPostavke(zaslonOdobren);
     const np = A.app.querySelector('#noviPartner');
@@ -217,6 +179,58 @@
     if (error) return '<div class="okvir">Lekcije se trenutno ne mogu učitati. Pokušajte ponovno.</div>';
     if (!data || !data.length) return '<div class="okvir">Lekcije Akademije još nisu objavljene.</div>';
     return data.map((l) => `<details class="kartica blog lekcija"><summary><span class="oznaka">LEKCIJA ${l.redni}</span><span class="naslov-sazetak">${A.esc(l.naslov)}</span></summary><div class="lekcija-tekst">${lekcijaHtml(A, l.tekst)}</div></details>`).join('');
+  }
+
+  // Ugovor na papiru (27.12.2026., kao kod partnera): agent ispiše ugovor koji je MOZON potpisao, potpiše ga rukom i snimi; MOZON prihvaća u desku.
+  AG.ugovorKartica = (A, a) => {
+    if (!a || a.stanje !== 'odobren') return '';
+    if (a.ugovor_potpisan) return '';
+    if (a.ugovor_sken_poslano) return '<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Potpisani ugovor je poslan. MOZON ga pregledava.</span></div>';
+    return `<div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span>
+      <span>1. Ispišite ugovor. MOZON ga je već potpisao.</span><span>2. Potpišite ga rukom.</span><span>3. Snimite sve stranice mobitelom i pošaljite.</span>
+      <span class="sitno">Provizija se isplaćuje tek kad MOZON prihvati potpisani ugovor.</span>
+      <button class="gumb mali" type="button" id="agUgIspis">Ispiši ugovor</button>
+      <button class="gumb mali drugi" type="button" id="agUgSnimi">Snimi potpisani ugovor</button></div>`;
+  };
+  AG.vezUgovor = (A, a, natrag) => {
+    const ui = A.app.querySelector('#agUgIspis');
+    if (ui) ui.addEventListener('click', () => UG().otvoriIspis(Object.assign({ email: A.S.korisnik.email }, a), A.sb.rpc('mozon_potpis').then((r) => r.data), UG().pravila(A.sb)));
+    const us = A.app.querySelector('#agUgSnimi');
+    if (us) us.addEventListener('click', () => zaslonSnimiUgovor(A, a, natrag));
+  };
+  const dimenzije = (f) => new Promise((da) => { if (!/^image\//.test(f.type)) return da(null); const u = URL.createObjectURL(f); const i = new Image(); i.onload = () => { URL.revokeObjectURL(u); da([i.naturalWidth, i.naturalHeight]); }; i.onerror = () => { URL.revokeObjectURL(u); da(null); }; i.src = u; });
+  function zaslonSnimiUgovor(A, a, natrag) {
+    A.prikazi(`${vrhAgent(A, true)}<h1>Potpisani ugovor</h1>
+      <p class="sitno">Snimite svaku stranicu posebno, ravno i cijelu, pri dobrom svjetlu. Može i jedan PDF sa svim stranicama.</p>
+      <label class="polje">Stranice ugovora (fotografije ili PDF, do 10 MB po datoteci)<input type="file" id="ugDat" accept="image/*,application/pdf" capture="environment" multiple></label>
+      <div id="ugPopis" class="sitno"></div>
+      <label style="display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--tekst)"><input type="checkbox" id="ugSve" style="width:22px;height:22px;flex:none;margin:0"> <span>Snimio/la sam sve stranice, a potpis je vidljiv.</span></label>
+      <p class="poruka" role="alert"></p>
+      <div class="dno"><button class="gumb" type="button" id="ugPosalji">Pošalji</button></div>`, natrag);
+    const ul = A.app.querySelector('#ugDat'); let datoteke = [];
+    ul.addEventListener('change', () => { datoteke = datoteke.concat(Array.from(ul.files || [])); ul.value = ''; A.app.querySelector('#ugPopis').textContent = datoteke.length ? `Odabrano: ${datoteke.length} ${datoteke.length === 1 ? 'datoteka' : 'datoteke'}.` : ''; });
+    A.app.querySelector('#ugPosalji').addEventListener('click', async (e) => {
+      if (!datoteke.length) return A.greska('Snimite ili odaberite stranice ugovora.');
+      if (datoteke.length > 20) return A.greska('Najviše 20 datoteka.');
+      for (const f of datoteke) {
+        if (f.size > 10485760) return A.greska('Datoteka je veća od 10 MB.');
+        if (!/^image\//.test(f.type) && f.type !== 'application/pdf') return A.greska('Dopuštene su fotografije i PDF.');
+        const d = await dimenzije(f); if (d && Math.min(d[0], d[1]) < 900) return A.greska('Fotografija je premale razlučivosti. Snimite stranicu bliže i oštrije.');
+      }
+      if (!A.app.querySelector('#ugSve').checked) return A.greska('Potvrdite da ste snimili sve stranice.');
+      const b = e.currentTarget; A.zauzeto(b, true); const t = Date.now(); const putanje = [];
+      for (let i = 0; i < datoteke.length; i++) {
+        const f = datoteke[i]; const ext = ((f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'jpg';
+        const put = `${A.S.korisnik.id}/ugovor/${t}-${i + 1}.${ext}`;
+        const up = await A.sb.storage.from('agenti').upload(put, f, { contentType: f.type || undefined, upsert: false });
+        if (up.error) { A.zauzeto(b, false); return A.greska('Datoteka nije učitana. Pokušajte ponovno.'); }
+        putanje.push(put);
+      }
+      const r = await A.sb.rpc('agent_posalji_ugovor', { putanje });
+      A.zauzeto(b, false);
+      if (r.error) return A.greska('Slanje nije uspjelo. Pokušajte ponovno.');
+      a.ugovor_sken = putanje; a.ugovor_sken_poslano = new Date().toISOString(); natrag();
+    });
   }
 
   function zaslonKraj() {
