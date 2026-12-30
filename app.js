@@ -132,7 +132,7 @@
       zauzeto(b, false);
       if (error || !kk) return greska('Popust nije uključen. Pokušajte ponovno.');
       S.profil.kod_popusta = kk;
-      app.querySelector('#potvrda').innerHTML = `<div class="okvir">✓ <span>Kao član Animolio Kluba imate 10 % popusta. Vaš osobni kod je <b>${esc(kk)}</b> i automatski se uključuje na blagajni animolio.eu.</span></div>`;
+      app.querySelector('#potvrda').innerHTML = `<div class="okvir">✓ <span>Kao član Animolio Kluba imate popust od 1 € po proizvodu. Vaš osobni kod je <b>${esc(kk)}</b> i automatski se uključuje na blagajni animolio.eu.</span></div>`;
       const g = app.querySelector('#f button[type=submit]'); g.textContent = 'Dalje'; g.type = 'button'; g.onclick = dalje; b.remove();
       const polje = app.querySelector('#kp'); if (polje) polje.closest('label').remove();
     });
@@ -205,7 +205,7 @@
   function popustHtml() {
     const kod = S.profil && S.profil.kod_popusta; if (!kod) return '';
     return `<div class="kartica popust"><span class="oznaka">ČLANSKI POPUST</span>
-      <div class="popust-red"><span class="postotak">10 %</span><span class="sitno">u webshopu animolio.eu</span></div>
+      <div class="popust-red"><span class="postotak">1 €</span><span class="sitno">manje po proizvodu u webshopu animolio.eu</span></div>
       <p class="sitno">Kad kupujete iz aplikacije, popust je već uključen. Kupujete li izravno na webu, upišite kod na blagajni.</p>
       <div class="kod-red"><span class="kod-tekst">${esc(kod)}</span><button class="gumb drugi mali" type="button" id="kopiraj">Kopiraj kod</button></div></div>`;
   }
