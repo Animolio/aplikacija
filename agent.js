@@ -182,7 +182,20 @@
   }
 
   // Ugovor na papiru (27.12.2026., kao kod partnera): agent ispiše ugovor koji je MOZON potpisao, potpiše ga rukom i snimi; MOZON prihvaća u desku.
-  AG.ugovorKartica = (A, a) => {
+  // Početni paket TRILOGY (31.12.2026., Zdravko): agent upiše BOX NOW paketomat; MOZON šalje paket i označi „poslano” na stolu.
+  function paketKartica(A, a) {
+    if (!a || a.stanje !== 'odobren') return '';
+    if (a.paket_poslano) return `<div class="kartica"><span class="oznaka">POČETNI PAKET TRILOGY</span><span>Paket je poslan ${datumM(a.paket_poslano)} na BOX NOW paketomat: <b>${A.esc(a.paket_boxnow || '')}</b>. BOX NOW vam javlja kad stigne.</span></div>`;
+    if (a.paket_boxnow && !AG.paketUredi) return `<div class="kartica"><span class="oznaka">POČETNI PAKET TRILOGY</span><span>Paketomat: <b>${A.esc(a.paket_boxnow)}</b>. Paket šaljemo uskoro.</span><button class="veza" type="button" id="agPaketUredi" style="align-self:flex-start">Promijeni paketomat</button></div>`;
+    return `<div class="kartica"><span class="oznaka">POČETNI PAKET TRILOGY</span>
+      <span>Dobivate paket TRILOGY (SVEN, MARCY, FLUFFY) da proizvode možete pokazati u trgovinama. Upišite BOX NOW paketomat na koji ga želite primiti.</span>
+      <label class="polje">BOX NOW paketomat (naziv ili adresa)<input type="text" id="agPaketBox" maxlength="200" value="${A.esc(a.paket_boxnow || '')}" placeholder="npr. BOX NOW, Konzum, Ulica 1, Grad"></label>
+      <a class="sitno" href="https://boxnow.hr/" target="_blank" rel="noopener">Popis BOX NOW paketomata</a>
+      <p class="poruka" id="agPaketPor" role="alert"></p>
+      <button class="gumb mali" type="button" id="agPaketSpremi">Spremi paketomat</button></div>`;
+  }
+  AG.ugovorKartica = (A, a) => paketKartica(A, a) + ugovorKarticaOsn(A, a);
+  const ugovorKarticaOsn = (A, a) => {
     if (!a || a.stanje !== 'odobren') return '';
     if (a.ugovor_potpisan) return '<div id="agMjere"></div>';
     if (a.ugovor_sken_poslano) return '<div id="agMjere"></div><div class="kartica"><span class="oznaka">UGOVOR O SURADNJI</span><span>Potpisani ugovor je poslan. MOZON ga pregledava.</span></div>';
@@ -203,6 +216,18 @@
   }
   AG.vezUgovor = (A, a, natrag) => {
     mjere(A, A.app.querySelector('#agMjere'));
+    const pu = A.app.querySelector('#agPaketUredi');
+    if (pu) pu.addEventListener('click', () => { AG.paketUredi = true; natrag(); });
+    const ps = A.app.querySelector('#agPaketSpremi');
+    if (ps) ps.addEventListener('click', async () => {
+      const v = (A.app.querySelector('#agPaketBox').value || '').trim(); const por = A.app.querySelector('#agPaketPor');
+      if (v.length < 3) { por.textContent = 'Upišite naziv ili adresu paketomata.'; return; }
+      A.zauzeto(ps, true);
+      const { error } = await A.sb.rpc('agent_paket', { boxnow: v });
+      A.zauzeto(ps, false);
+      if (error) { por.textContent = 'Paketomat nije spremljen. Pokušajte ponovno.'; return; }
+      a.paket_boxnow = v; a.paket_upisano = new Date().toISOString(); AG.paketUredi = false; natrag();
+    });
     const ui = A.app.querySelector('#agUgIspis');
     if (ui) ui.addEventListener('click', () => UG().otvoriIspis(Object.assign({ email: A.S.korisnik.email }, a), A.sb.rpc('mozon_potpis').then((r) => r.data), UG().pravila(A.sb)));
     const us = A.app.querySelector('#agUgSnimi');

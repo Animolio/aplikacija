@@ -75,7 +75,9 @@
   const VRSTA_MJERE = { opomena: 'Opomena', obustava: 'Obustava', neaktivnost: 'Upozorenje o neaktivnosti' };
   const ROK_MJERE = { opomena: 15, obustava: 60, neaktivnost: 30 };
   async function agenti(g) {
-    const [d, akt] = await Promise.all([rpc('mozon_agenti'), rpc('mozon_agenti_aktivnost').catch(() => [])]);
+    const [d, akt, pak] = await Promise.all([rpc('mozon_agenti'), rpc('mozon_agenti_aktivnost').catch(() => []), rpc('mozon_agent_paketi').catch(() => [])]);
+    const PK = {}; (pak || []).forEach((x) => { PK[x.id] = x; });
+    const paket = (a) => { const p = PK[a.id] || {}; if (p.paket_poslano) return `Poslan ${dan(p.paket_poslano)}<br><span class="sitno">${esc(p.paket_boxnow || '')}</span>`; if (p.paket_boxnow) return `<b>${esc(p.paket_boxnow)}</b><br><span class="sitno">upisano ${datum(p.paket_upisano)}</span><br><button class="mali glavni" data-a="paket">Paket poslan</button>`; return a.stanje === 'odobren' ? '<span class="sitno">Čeka paketomat</span>' : ''; };
     const AK = {}; (akt || []).forEach((x) => { AK[x.agent_id] = x; });
     const mjeseci = (x) => (Date.now() - new Date(String(x).length === 10 ? x + 'T12:00:00' : x).getTime()) / 2629800000;
     const aktivnost = (a) => {
@@ -84,15 +86,22 @@
       const otv = (k.mjere || []).filter((m) => !m.zatvoreno);
       return `<span class="sitno">Provizija: ${k.zadnja_provizija ? dan(k.zadnja_provizija) : '—'} · Partner: ${k.zadnji_partner ? dan(k.zadnji_partner) : '—'}</span>${neakt ? '<br><b class="sitno">Neaktivan 5+ mjeseci</b>' : ''}${otv.map((m) => `<br><span class="oznakaS ceka">${VRSTA_MJERE[m.vrsta]}${m.rok ? ' do ' + dan(m.rok) : ''}</span> <button class="mali" data-a="mzatvori" data-m="${m.id}">Zatvori</button>`).join('')}${a.stanje === 'odobren' ? '<br><button class="mali" data-a="mjera">Nova mjera</button>' : ''}`;
     };
-    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Ugovor</th><th>Aktivnost i mjere</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
+    g.innerHTML = naslov('Agenti') + (d.length ? `<table><thead><tr><th>Ime i prezime</th><th>E-pošta</th><th>Kod</th><th>Odobren</th><th>Ugovor</th><th>Paket TRILOGY</th><th>Aktivnost i mjere</th><th>Akademija</th><th>Stanje</th><th></th></tr></thead><tbody>
       ${d.map((a) => `<tr data-id="${a.id}"><td><b>${esc(a.ime_prezime)}</b></td><td>${esc(a.email)}</td><td><b>${esc(a.kod)}</b></td><td>${datum(a.odobreno)}</td>
         <td>${a.ugovor_potpisan ? `Prihvaćen ${dan(a.ugovor_potpisan)}<br><button class="mali" data-a="agsken">Pogledaj snimku</button>` : a.ugovor_sken_poslano ? `<b>Snimka stigla</b> · ${datum(a.ugovor_sken_poslano)}<br><button class="mali glavni" data-a="agsken">Pregledaj</button>` : a.stanje === 'odobren' ? '<span class="sitno">Čeka potpisani ugovor</span>' : ''}</td>
+        <td>${paket(a)}</td>
         <td>${aktivnost(a)}</td>
         <td>${a.akademija_polozena ? 'Položena ' + datum(a.akademija_polozena) : (a.stanje === 'odobren' ? '<button class="mali" data-a="akad">Označi položenom</button>' : '')}</td>
         <td><span class="oznakaS">${STANJE[a.stanje]}</span></td><td>${a.stanje === 'odobren' ? '<button class="mali" data-a="raskid">Raskid suradnje</button>' : ''}</td></tr>`).join('')}</tbody></table><p class="poruka" role="alert"></p>` : '<p class="sitno">Još nema odobrenih agenata.</p>');
     const tb = g.querySelector('tbody'); if (!tb) return;
     tb.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr').dataset.id;
+      if (b.dataset.a === 'paket') {
+        if (b.textContent !== 'Potvrdi: poslan') { b.textContent = 'Potvrdi: poslan'; return; }
+        b.disabled = true;
+        try { await rpc('mozon_agent_paket_poslan', { agent: id }); prikazi(); } catch (er) { b.disabled = false; g.querySelector('.poruka').textContent = 'Radnja nije uspjela.'; }
+        return;
+      }
       if (b.dataset.a === 'mzatvori') {
         b.disabled = true;
         try { await rpc('mozon_agent_mjera_zatvori', { mjera: Number(b.dataset.m) }); prikazi(); } catch (er) { b.disabled = false; g.querySelector('.poruka').textContent = 'Radnja nije uspjela.'; }
