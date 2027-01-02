@@ -117,6 +117,20 @@
 
   async function zaslonPopust() {
     const pocetni = kodIzQr();
+    // 2.1.2027.: kod iz QR-a (karusel, letak) uključuje se sam, bez koraka s popustom
+    if (pocetni) {
+      try {
+        const { data, error } = await sb.rpc('provjeri_kod', { k: pocetni });
+        if (!error && data && data.length) {
+          const up = await sb.from('profili').update({ kod_popusta: data[0].kod }).eq('id', S.korisnik.id);
+          if (!up.error) {
+            S.profil.kod_popusta = data[0].kod; zaboraviQr();
+            if (S.prviPut && !S.ljubimci.length) return zaslonLjubimac();
+            return zaslonPocetna();
+          }
+        }
+      } catch (e) {}
+    }
     prikazi(`${vrh(false)}
       <h1>Kod za popust</h1>
       <form id="f" style="display:flex;flex-direction:column;gap:14px;flex:1">
@@ -158,7 +172,7 @@
     let vrsta = postojeci ? postojeci.vrsta : '';
     const tipka = (v, n) => `<button type="button" data-v="${v}" aria-pressed="${vrsta === v}">${n}</button>`;
     prikazi(`${vrh(!!postojeci)}
-      <h1>${postojeci ? 'Uredi ljubimca' : 'Vaš ljubimac'}</h1>
+      <h1>${postojeci ? 'Uredi ljubimca' : 'Vaš ljubimac'}</h1>${!postojeci && S.prviPut ? '<p class="sitno">Vau! Ja sam Begi. Kako se zove tvoj ljubimac?</p>' : ''}
       <form id="f" style="display:flex;flex-direction:column;gap:16px;flex:1">
         <label class="polje">Ime<input type="text" id="ime" maxlength="40" autocomplete="off" value="${postojeci ? esc(postojeci.ime) : ''}"></label>
         <div class="izbor" role="group" aria-label="Vrsta">${tipka('pas', 'Pas')}${tipka('macka', 'Mačka')}</div>
